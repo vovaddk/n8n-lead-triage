@@ -1,4 +1,4 @@
-import { escapeHtml, oneLine, truncate, visibleText } from './text.js';
+import { closeGaps, escapeHtml, oneLine, truncate, visibleText } from './text.js';
 
 // Telegram rejects messages over 4096 characters. The parts below add up to less than
 // that, and the final cut is a safety net.
@@ -9,13 +9,12 @@ const DRAFT_LIMIT = 1000;
 // A bar in front of every line marks text written by the lead (or by the model), so it
 // does not pass for one of our own headings. Long gaps are closed, because padding could
 // push words to the start of a wrapped line, where there is no bar.
-const GAP = /(?:[^\S\n]|[\u2800\u3164]){3,}/g;
 const quote = (value, limit) =>
   truncate(
     visibleText(value)
       .trim()
       .split('\n')
-      .map((line) => `│ ${line.replace(GAP, '  ')}`)
+      .map((line) => `│ ${closeGaps(line)}`)
       .join('\n'),
     limit,
   );

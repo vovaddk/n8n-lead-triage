@@ -5,6 +5,7 @@ const PRIORITIES = ['high', 'medium', 'low'];
 const SPAM_LEVELS = ['low', 'medium', 'high'];
 
 const MAX_MESSAGE_CHARS = 20000;
+const MAX_TRACKING_ENTRIES = 20;
 
 export const TRIAGE_SCHEMA = {
   type: 'object',
@@ -41,13 +42,22 @@ Fields:
 - draft_reply: written in the language of the lead's message. Polite, short, and limited to acknowledging the request and asking for what is missing. Do not promise prices, dates, discounts or features, and do not include links. Use null for spam and when there is nothing to answer.`;
 }
 
+// Campaign parameters come from the address bar, so a visitor can put anything there.
+function trackingForModel(tracking) {
+  return Object.fromEntries(
+    Object.entries(tracking)
+      .slice(0, MAX_TRACKING_ENTRIES)
+      .map(([key, value]) => [oneLine(key, 40), oneLine(value, 200)]),
+  );
+}
+
 // Email and phone never leave the database: the model only needs to know they exist.
 function leadForModel(lead) {
   return {
     form: oneLine(lead.form_id, 200),
     site_locale: oneLine(lead.locale, 40),
     page_url: lead.page_url === null ? null : oneLine(lead.page_url, 500),
-    tracking: lead.tracking,
+    tracking: trackingForModel(lead.tracking),
     name: oneLine(lead.name, 200),
     has_email: Boolean(lead.email),
     has_phone: Boolean(lead.phone),

@@ -65,6 +65,32 @@ test('padding cannot push a forged heading to the start of a wrapped line', () =
   }
 });
 
+test('blank characters cannot pad a name, alone or mixed with zero-width ones', () => {
+  for (const blank of ['\u2800', '\u3164', '\u115f', '\u1160', '\uffa0', '\u00a0']) {
+    for (const padding of [blank.repeat(80), `${blank}\u200d`.repeat(80), `${blank}\u00ad\ufe0f`.repeat(80)]) {
+      const padded = `Eve${padding}${blank}Phone: +1 555 0100`;
+      const text = notificationText({ ...lead, name: padded, message: padded }, { triage });
+      assert.ok(text.includes('Name: Eve Phone: +1 555 0100\n'), JSON.stringify(padding.slice(0, 3)));
+      assert.ok(text.includes('│ Eve  Phone: +1 555 0100\n'), JSON.stringify(padding.slice(0, 3)));
+    }
+  }
+});
+
+test('emoji built with zero-width characters stay whole', () => {
+  const emoji = '👨‍👩‍👧 🏴󠁧󠁢󠁥󠁮󠁧󠁿 ❤️‍🔥 ok';
+  const text = notificationText({ ...lead, name: emoji, message: emoji }, { triage });
+  assert.ok(text.includes(`Name: ${emoji}\n`));
+  assert.ok(text.includes(`│ ${emoji}\n`));
+});
+
+test('a very long run of fillers is handled quickly', () => {
+  const started = performance.now();
+  for (const filler of ['\u3164', '\u200d', '\u3164\u200d', ' \u200d\u200d']) {
+    notificationText({ ...lead, name: `a${filler.repeat(20000)}b`, message: `a${filler.repeat(20000)}b` }, { triage });
+  }
+  assert.ok(performance.now() - started < 1000);
+});
+
 test('the longest possible lead fits in one message and keeps its id', () => {
   for (const filler of ['я', '\n', '<', '😀', 'x\n']) {
     const long = filler.repeat(6000);
