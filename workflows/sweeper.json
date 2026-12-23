@@ -1,0 +1,170 @@
+{
+  "id": "leadSweeper",
+  "name": "Lead triage · 3 sweeper",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### Safety net\nEvery minute: give up on leads that used all attempts, then hand every overdue lead back to the triage workflow. The claim there decides who really gets it.",
+        "height": 380,
+        "width": 980,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ],
+      "id": "fc731849-715c-4984-89d4-55fcba44086c",
+      "name": "Note sweeper"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1383c2f1-f105-4027-806b-f74c46cda8d6",
+      "name": "Every minute"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE leads\nSET status = 'failed',\n    claim_token = NULL,\n    last_error = coalesce(last_error, 'attempt limit reached')\nWHERE status IN ('received', 'processing', 'retry')\n  AND next_attempt_at <= now()\n  AND attempts >= (SELECT max_attempts FROM settings)\nRETURNING id",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        240,
+        0
+      ],
+      "id": "d7996dfd-6bd6-4877-8606-65d9ca6afad3",
+      "name": "Fail exhausted leads",
+      "credentials": {
+        "postgres": {
+          "id": "leadTriagePostgres",
+          "name": "Lead database"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id\nFROM leads\nWHERE status IN ('received', 'processing', 'retry')\n  AND next_attempt_at <= now()\nORDER BY received_at\nLIMIT 20",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        480,
+        0
+      ],
+      "id": "91905fc3-8139-4f67-8953-3ae2e514fdc1",
+      "name": "Find due leads",
+      "credentials": {
+        "postgres": {
+          "id": "leadTriagePostgres",
+          "name": "Lead database"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "leadTriage",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        740,
+        0
+      ],
+      "id": "6c47f020-65ac-4cfb-8ea5-c374a409f9d1",
+      "name": "Start triage"
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Fail exhausted leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fail exhausted leads": {
+      "main": [
+        [
+          {
+            "node": "Find due leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find due leads": {
+      "main": [
+        [
+          {
+            "node": "Start triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 60
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

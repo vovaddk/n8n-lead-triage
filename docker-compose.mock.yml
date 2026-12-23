@@ -1,0 +1,16 @@
+# Stand-ins for the Claude and Telegram APIs, used by "npm run demo" and the e2e tests.
+services:
+  mocks:
+    # Any image with Node would do; this one is already on the machine.
+    image: n8nio/n8n:2.50.19
+    entrypoint: ["node", "/mocks/server.mjs"]
+    init: true
+    ports:
+      - "127.0.0.1:${MOCK_PORT:-5690}:8080"
+    volumes:
+      - ./tests/mocks:/mocks:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 2s
+      retries: 20

@@ -1,0 +1,523 @@
+{
+  "id": "leadIntake",
+  "name": "Lead triage · 1 intake",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### 1 · Is it really from our site?\nHMAC over the raw bytes and a 5-minute window, checked before the body is trusted.",
+        "height": 340,
+        "width": 820,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -140
+      ],
+      "id": "4bf539d3-330a-476c-8edf-593b8c96ec2e",
+      "name": "Note signature"
+    },
+    {
+      "parameters": {
+        "content": "### 2 · Save first\nOne row per lead id. No 2xx is sent before the row exists.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -140
+      ],
+      "id": "b349a193-142c-44d2-81df-75565fa73de1",
+      "name": "Note store"
+    },
+    {
+      "parameters": {
+        "content": "### 3 · Answer, then work\nTriage starts after the response, and only for a lead seen for the first time.",
+        "height": 780,
+        "width": 800,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        -290
+      ],
+      "id": "cb21c3d2-7014-43c8-8e43-bd02fdb18e57",
+      "name": "Note answer"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-intake",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dcd939ab-de73-46fb-83a6-d0e485c7e333",
+      "name": "Lead webhook",
+      "webhookId": "4b14af49-3b3b-48ff-8f0a-d9cffb9d0ebe"
+    },
+    {
+      "parameters": {
+        "jsCode": "const WINDOW_SECONDS = 300;\n\n// Splits the request into what the Crypto node signs and what the check needs later.\n// Never throws: a missing or odd header becomes a `problem` and ends as a 401.\nfunction readSignedRequest(headers, rawBody, nowMs) {\n  const timestamp = String(headers['x-leadwire-timestamp'] ?? '');\n  const match = /^v1=([0-9a-f]{64})$/i.exec(String(headers['x-leadwire-signature'] ?? ''));\n\n  let problem = null;\n  if (!/^\\d{1,12}$/.test(timestamp) || !match) {\n    problem = 'missing or malformed signature headers';\n  } else if (Math.abs(nowMs / 1000 - Number(timestamp)) > WINDOW_SECONDS) {\n    problem = 'timestamp outside the allowed window';\n  }\n\n  return {\n    problem,\n    signature: match ? match[1].toLowerCase() : '',\n    signedContent: `${timestamp}.${rawBody}`,\n    rawBody,\n  };\n}\n\n// Compares every character even after a mismatch, so timing does not reveal\n// how much of a guessed signature was right.\nfunction sameSignature(a, b) {\n  if (typeof a !== 'string' || typeof b !== 'string') return false;\n  if (a.length !== 64 || b.length !== 64) return false;\n  let difference = 0;\n  for (let i = 0; i < 64; i += 1) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  return difference === 0;\n}\n\nconst { headers } = $input.first().json;\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nreturn [{ json: readSignedRequest(headers, raw.toString('utf8'), Date.now()) }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        0
+      ],
+      "id": "f5a3a014-9e44-418e-8cc2-6d0e29ae719d",
+      "name": "Read request"
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signedContent }}",
+        "dataPropertyName": "expected"
+      },
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "id": "5bc8e198-cbba-487c-804a-6a59f53a9bb7",
+      "name": "Expected signature",
+      "credentials": {
+        "crypto": {
+          "id": "leadTriageWebhook",
+          "name": "Leadwire webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const WINDOW_SECONDS = 300;\n\n// Splits the request into what the Crypto node signs and what the check needs later.\n// Never throws: a missing or odd header becomes a `problem` and ends as a 401.\nfunction readSignedRequest(headers, rawBody, nowMs) {\n  const timestamp = String(headers['x-leadwire-timestamp'] ?? '');\n  const match = /^v1=([0-9a-f]{64})$/i.exec(String(headers['x-leadwire-signature'] ?? ''));\n\n  let problem = null;\n  if (!/^\\d{1,12}$/.test(timestamp) || !match) {\n    problem = 'missing or malformed signature headers';\n  } else if (Math.abs(nowMs / 1000 - Number(timestamp)) > WINDOW_SECONDS) {\n    problem = 'timestamp outside the allowed window';\n  }\n\n  return {\n    problem,\n    signature: match ? match[1].toLowerCase() : '',\n    signedContent: `${timestamp}.${rawBody}`,\n    rawBody,\n  };\n}\n\n// Compares every character even after a mismatch, so timing does not reveal\n// how much of a guessed signature was right.\nfunction sameSignature(a, b) {\n  if (typeof a !== 'string' || typeof b !== 'string') return false;\n  if (a.length !== 64 || b.length !== 64) return false;\n  let difference = 0;\n  for (let i = 0; i < 64; i += 1) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  return difference === 0;\n}\n\n// Characters that can hide or reorder text in a chat message: control characters\n// (tab and newline are kept), zero-width marks and bidirectional overrides.\nconst INVISIBLE = /[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]/g;\n\n// Postgres rejects NUL in text and unpaired surrogates in jsonb. An insert that fails\n// for such a lead would be retried by the sender forever, so both are removed first.\nfunction storableText(value) {\n  return value.toWellFormed().replaceAll('\\u0000', '');\n}\n\nfunction visibleText(value) {\n  return value.toWellFormed().replace(/\\r\\n?|[\\u2028\\u2029]/g, '\\n').replace(INVISIBLE, '');\n}\n\nfunction truncate(value, max) {\n  if (value.length <= max) return value;\n  let end = max - 1;\n  const last = value.charCodeAt(end - 1);\n  if (last >= 0xd800 && last <= 0xdbff) end -= 1;\n  return `${value.slice(0, end)}…`;\n}\n\nfunction oneLine(value, max) {\n  return truncate(visibleText(value).replace(/\\s+/g, ' ').trim(), max);\n}\n\nfunction escapeHtml(value) {\n  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n}\n\nconst UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst ISO_UTC = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|\\+00:00)$/;\n\n// Date.parse() turns February 30 into March 2, and Postgres has no year 0. Either would\n// fail on insert, and the sender would repeat the delivery for nothing.\nfunction isUtcTime(value) {\n  if (typeof value !== 'string' || !ISO_UTC.test(value) || value.startsWith('0000')) return false;\n  const time = new Date(value);\n  return !Number.isNaN(time.getTime()) && time.toISOString().startsWith(value.slice(0, 19));\n}\n\nconst isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);\nconst isNullableString = (value) => value === null || typeof value === 'string';\n\n// A 4xx is final for the sender, so this checks the contract and nothing more:\n// unknown fields are ignored, and an unusual but well-typed value is accepted.\nfunction parseLead(rawBody) {\n  let body;\n  try {\n    body = JSON.parse(rawBody);\n  } catch {\n    return { error: 'body is not valid JSON' };\n  }\n\n  if (!isObject(body)) return { error: 'body must be an object' };\n  if (body.event !== 'lead.created') return { error: 'unsupported event' };\n  if (body.version !== 1) return { error: 'unsupported version' };\n  if (typeof body.delivery_id !== 'string' || !UUID.test(body.delivery_id)) {\n    return { error: 'delivery_id must be a UUID' };\n  }\n\n  const { lead } = body;\n  if (!isObject(lead)) return { error: 'lead must be an object' };\n  if (typeof lead.id !== 'string' || !UUID.test(lead.id)) return { error: 'lead.id must be a UUID' };\n  if (!isUtcTime(lead.created_at)) return { error: 'lead.created_at must be an ISO 8601 UTC time' };\n  for (const field of ['form_id', 'name', 'locale']) {\n    if (typeof lead[field] !== 'string') return { error: `lead.${field} must be a string` };\n  }\n  for (const field of ['email', 'phone', 'message', 'page_url']) {\n    if (!isNullableString(lead[field])) return { error: `lead.${field} must be a string or null` };\n  }\n  if (!isObject(lead.tracking)) return { error: 'lead.tracking must be an object' };\n  if (Object.values(lead.tracking).some((value) => typeof value !== 'string')) {\n    return { error: 'lead.tracking values must be strings' };\n  }\n\n  const text = (value) => (value === null ? null : storableText(value));\n  return {\n    lead: {\n      id: lead.id.toLowerCase(),\n      delivery_id: body.delivery_id.toLowerCase(),\n      form_id: text(lead.form_id),\n      created_at: lead.created_at,\n      name: text(lead.name),\n      email: text(lead.email),\n      phone: text(lead.phone),\n      message: text(lead.message),\n      locale: text(lead.locale),\n      page_url: text(lead.page_url),\n      tracking: Object.fromEntries(\n        Object.entries(lead.tracking).map(([key, value]) => [storableText(key), storableText(value)]),\n      ),\n    },\n  };\n}\n\nconst { problem, signature, expected, rawBody } = $input.first().json;\n\nif (problem) return [{ json: { ok: false, status: 401, error: problem } }];\nif (!sameSignature(signature, expected)) {\n  return [{ json: { ok: false, status: 401, error: 'signature does not match' } }];\n}\nconst { lead, error } = parseLead(rawBody);\nif (error) return [{ json: { ok: false, status: 400, error } }];\nreturn [{ json: { ok: true, lead } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ],
+      "id": "b89efaec-2ec8-48df-85d7-d92cc0b0737b",
+      "name": "Check request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38dde684-23dc-467c-825e-00cca526c27a",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        0
+      ],
+      "id": "05d6abc0-f71e-41dd-8017-7d5ff878eb10",
+      "name": "Accepted?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Always returns one row when the statement went through: \"id\" is set only for a new lead,\n-- \"stored\" also for one that was there already. Without that row nothing is confirmed.\nWITH inserted AS (\n  INSERT INTO leads (id, delivery_id, form_id, submitted_at, name, email, phone, message, locale, page_url, tracking)\n  VALUES ($1::uuid, $2::uuid, $3, $4::timestamptz, $5, $6, $7, $8, $9, $10, $11::jsonb)\n  ON CONFLICT (id) DO NOTHING\n  RETURNING id\n)\nSELECT (SELECT id FROM inserted) AS id, true AS stored",
+        "options": {
+          "queryReplacement": "={{ [$json.lead.id, $json.lead.delivery_id, $json.lead.form_id, $json.lead.created_at, $json.lead.name, $json.lead.email, $json.lead.phone, $json.lead.message, $json.lead.locale, $json.lead.page_url, JSON.stringify($json.lead.tracking)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "0b76c9f0-db54-499a-8981-aaca952c90b4",
+      "name": "Insert lead",
+      "credentials": {
+        "postgres": {
+          "id": "leadTriagePostgres",
+          "name": "Lead database"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cef43bf6-c937-46cf-81d0-043c700bb8ce",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1340,
+        0
+      ],
+      "id": "ac504e0c-5f7e-4164-8629-6da0e66df8dc",
+      "name": "New lead?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8ec538d5-b470-4bf7-8998-9085aa630c35",
+              "leftValue": "={{ $json.stored === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1540,
+        80
+      ],
+      "id": "da2c0d39-5161-435e-a2da-1476908a2ca7",
+      "name": "Known lead?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'accepted' } }}",
+        "options": {
+          "responseCode": 202,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Lead-Intake",
+                "value": "1"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        -160
+      ],
+      "id": "cf43e2f9-c28d-46df-8f0b-03be885e48c5",
+      "name": "Respond 202 accepted"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "leadTriage",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1960,
+        -160
+      ],
+      "id": "528809e5-d53e-4342-8e90-df0ab3bac761",
+      "name": "Start triage"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { status: 'duplicate' } }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Lead-Intake",
+                "value": "1"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        0
+      ],
+      "id": "25ad1b47-3219-4f96-84af-5dd146b86b72",
+      "name": "Respond 200 duplicate"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: 'lead was not stored, please retry' } }}",
+        "options": {
+          "responseCode": 503,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Retry-After",
+                "value": "30"
+              },
+              {
+                "name": "X-Lead-Intake",
+                "value": "1"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        160
+      ],
+      "id": "d7b6e46c-e9c8-4923-806a-2e0a147f0fd8",
+      "name": "Respond 503 not stored"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: $json.error } }}",
+        "options": {
+          "responseCode": "={{ $json.status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "X-Lead-Intake",
+                "value": "1"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        320
+      ],
+      "id": "eb0eec3c-568b-4413-8baf-debe7f8c5ec3",
+      "name": "Respond 400 or 401"
+    }
+  ],
+  "connections": {
+    "Lead webhook": {
+      "main": [
+        [
+          {
+            "node": "Read request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read request": {
+      "main": [
+        [
+          {
+            "node": "Expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expected signature": {
+      "main": [
+        [
+          {
+            "node": "Check request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request": {
+      "main": [
+        [
+          {
+            "node": "Accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accepted?": {
+      "main": [
+        [
+          {
+            "node": "Insert lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 or 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert lead": {
+      "main": [
+        [
+          {
+            "node": "New lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New lead?": {
+      "main": [
+        [
+          {
+            "node": "Respond 202 accepted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Known lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202 accepted": {
+      "main": [
+        [
+          {
+            "node": "Start triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Known lead?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 503 not stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 60
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

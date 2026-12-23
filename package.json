@@ -1,0 +1,24 @@
+{
+  "name": "n8n-lead-triage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted n8n workflows that take website leads, triage them with Claude and notify a manager in Telegram",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "setup:local": "node scripts/setup.mjs --local",
+    "demo": "node scripts/setup.mjs --demo",
+    "demo:local": "node scripts/setup.mjs --demo --local",
+    "stop": "node scripts/stop.mjs",
+    "send": "node scripts/send-lead.mjs",
+    "leads": "node scripts/leads.mjs",
+    "build": "node scripts/build-workflows.mjs",
+    "check": "node scripts/build-workflows.mjs --check",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:e2e": "node tests/e2e/lead-flow.test.mjs",
+    "test:e2e:local": "node tests/e2e/lead-flow.test.mjs --local",
+    "eval:live": "node scripts/eval-live.mjs"
+  }
+}

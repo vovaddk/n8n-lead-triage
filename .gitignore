@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules/
+eval/results/
+
+# n8n, PostgreSQL data and logs of the setup without Docker
+.local/

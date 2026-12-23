@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Workflow files match src/
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+
+  e2e:
+    name: e2e (${{ matrix.run-with }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # local: n8n from npm and the Postgres that comes with the runner image
+        run-with: [docker, local]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: End-to-end tests on real n8n and Postgres
+        run: npm run test:e2e${{ matrix.run-with == 'local' && ':local' || '' }}
+        env:
+          E2E_KEEP: "1"
+      - name: Logs
+        if: failure()
+        run: |
+          tail -n 80 .local/n8n-lead-triage-e2e/*.log || true
+          for name in $(docker ps -a --format '{{.Names}}'); do
+            echo "=== $name"; docker logs --tail 80 "$name" 2>&1
+          done
