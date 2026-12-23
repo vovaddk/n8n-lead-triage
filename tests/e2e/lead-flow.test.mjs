@@ -380,10 +380,19 @@ test('n8n restarts while leads come in: the sender hears 503 or the truth', { ti
       await sleep(150);
     }
   })();
-  await stack.restartN8n();
-  await sleep(3000);
-  restarting = false;
-  await sender;
+  // With containers the restart returns before n8n is ready, so this waits for the first
+  // lead that is accepted after a refused one.
+  const backAgain = () => {
+    const refused = answers.findIndex(({ status }) => status === 503);
+    return refused !== -1 && answers.slice(refused).some(({ status }) => status === 202);
+  };
+  try {
+    await stack.restartN8n();
+    await until('n8n to accept leads again', backAgain, 150_000);
+  } finally {
+    restarting = false;
+    await sender;
+  }
 
   const statuses = new Set(answers.map(({ status }) => status));
   assert.deepEqual([...statuses].sort(), [202, 503], 'both states were seen, and nothing else');
