@@ -9,6 +9,10 @@ import { loadEnv, root } from './lib.mjs';
 
 // The version in docker-compose.yml. A unit test compares them.
 export const N8N_VERSION = '2.50.19';
+// npm would take the newest versions of n8n's two thousand dependencies on every install, and
+// a broken release of any of them would break this one. Versions after this time are ignored.
+// It is when the end-to-end tests passed; move it together with N8N_VERSION.
+const N8N_DEPENDENCIES_BEFORE = '2026-12-23T19:00:00Z';
 
 // n8n settings that must be the same in both ways to run it. Also compared by a unit test.
 export const N8N_SETTINGS = {
@@ -243,7 +247,7 @@ function localStack({ project, demo, settings, shellEnv }) {
         console.log(`  Installing n8n ${N8N_VERSION} from npm into .local/ (about 2 GB, several minutes)`);
         mkdirSync(appDir, { recursive: true });
         writeFileSync(path.join(appDir, 'package.json'), '{ "private": true }\n');
-        run(`npm install n8n@${N8N_VERSION} --no-audit --no-fund --loglevel=error`, [], { cwd: appDir, shell: true, show: true });
+        run(`npm install n8n@${N8N_VERSION} --before=${N8N_DEPENDENCIES_BEFORE} --no-audit --no-fund --loglevel=error`, [], { cwd: appDir, shell: true, show: true });
       }
       if (demo) {
         await startScript('mocks', { port: mockPort, HOST: '127.0.0.1' });

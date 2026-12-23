@@ -213,9 +213,8 @@ To change the layout of a workflow, edit it in n8n, download it, replace the fil
 
 ## Limits
 
-- **The container setup has not been run yet.** All tests passed with n8n 2.50.19 from npm and
-  PostgreSQL 19 on Windows. `docker-compose.yml` pins the same n8n version, but the compose
-  stack, its separate `n8nio/runners` container and the CI workflow have not been started once.
+- **Tested, not yet used in production.** The end-to-end tests pass with the containers on Linux in
+  CI, and without them on Windows with PostgreSQL 19. No real website has sent leads through it.
 - **n8n 2.x.** Version 3 is no longer published to npm, so it could not be tested the same way.
   Moving to it means changing the version in the compose files and in `scripts/stack.mjs`, and
   running the e2e tests in Docker.
