@@ -147,7 +147,9 @@ function localStack({ project, demo, settings, shellEnv }) {
     const { stdout } = windows
       ? spawnSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: 'utf8' })
       : spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
-    return stdout?.includes(scripts[name]) ? pid : null;
+    // n8n renames its process, so on Linux and macOS its command line is only "n8n start".
+    const renamed = name === 'n8n' && stdout?.trim().startsWith('n8n');
+    return renamed || stdout?.includes(scripts[name]) ? pid : null;
   }
 
   async function stopProcess(name) {
