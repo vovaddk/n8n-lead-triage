@@ -9,6 +9,9 @@ stores the lead. The second asks Claude for a category, a priority, a summary, w
 missing and a draft reply, then notifies a manager. The third looks for leads that got stuck
 and tries them again.
 
+The webhook contract is the one of [Leadwire](https://github.com/vovaddk/leadwire), a WordPress plugin for lead forms.
+Any site that signs its requests the same way can send leads.
+
 n8n 2.50.19 · Postgres · Claude API (structured outputs) · Telegram Bot API · Docker Compose or plain processes · no npm dependencies of its own
 
 ![The triage workflow in n8n](docs/triage.png)
