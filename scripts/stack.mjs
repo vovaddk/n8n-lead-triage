@@ -28,6 +28,14 @@ export const N8N_SETTINGS = {
 const windows = process.platform === 'win32';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function isAlive(pid) {
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
 export function stackFor({ project, envFile, demo = false }) {
   const settings = loadEnv(envFile);
   // Variables already set in the shell would win over the env file, so they are dropped.
@@ -155,8 +163,15 @@ function localStack({ project, demo, settings, shellEnv }) {
   async function stopProcess(name) {
     const pid = runningPid(name);
     if (pid && windows) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F']);
-    else if (pid) process.kill(-pid, 'SIGTERM');
-    for (let i = 0; pid && i < 100 && runningPid(name); i += 1) await sleep(300);
+    // Only the process itself gets the signal. n8n finishes its active executions first, and
+    // for that it needs its task runner, which it stops on its own.
+    else if (pid) process.kill(pid, 'SIGTERM');
+    // By the id alone: the command line of a process that is shutting down cannot be relied on.
+    for (const deadline = Date.now() + 60_000; pid && isAlive(pid); await sleep(300)) {
+      if (Date.now() < deadline) continue;
+      if (!windows) process.kill(-pid, 'SIGKILL');
+      break;
+    }
     rmSync(pidFile(name), { force: true });
   }
 
